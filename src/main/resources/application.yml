@@ -1,0 +1,100 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: auth-service
+
+  # Virtual threads (Java 21)
+  threads:
+    virtual:
+      enabled: true
+
+  # PostgreSQL
+  datasource:
+    url: jdbc:postgresql://localhost:5432/authser
+    username: ${DB_USERNAME:authser}
+    password: ${DB_PASSWORD:authser}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+  # Flyway Migrations
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  # JPA / Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Redis
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 4
+
+  # Spring Session with Redis
+  session:
+    store-type: redis
+    redis:
+      namespace: authservice:session
+    timeout: 30m
+
+  # Security - Authorization Server
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: ${ISSUER_URI:http://localhost:9000}
+
+# Resilience4j
+resilience4j:
+  circuitbreaker:
+    instances:
+      externalRoleProvider:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true
+      externalUserApi:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+  timelimiter:
+    instances:
+      externalRoleProvider:
+        timeout-duration: 3s
+      externalUserApi:
+        timeout-duration: 10s
+
+# Logging
+logging:
+  level:
+    com.authservice: DEBUG
+    org.springframework.security: INFO
+    org.springframework.security.oauth2: DEBUG
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# Custom properties
+authservice:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+  jwk:
+    key-store-path: ${JWK_KEYSTORE_PATH:}
